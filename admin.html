@@ -3829,8 +3829,21 @@ var PRODUCT_PRICES = {
   'ZX EXCLUSIVE': 215000,
   'CYBER PRO':    100000,
   'INSANITY MAX': 175000,
-  'VORTEX':       150000
+  'VORTEX':       150000,
+  'NEXUS':        0 // Harga dihitung berdasarkan durasi lisensi.
 };
+
+/* Harga NEXUS berdasarkan durasi key: 5 hari, 18 hari, atau permanen. */
+function getProductPrice(key) {
+  var project = String(key.project || '').toUpperCase().trim();
+  if (project !== 'NEXUS') return PRODUCT_PRICES[project] || 0;
+  if (!key.expiresAt) return 120000;
+  if (!key.createdAt) return 0;
+  var days = Math.round((key.expiresAt.getTime() - key.createdAt.getTime()) / 86400000);
+  if (days === 5) return 25000;
+  if (days === 18) return 40000;
+  return 0;
+}
 
 /* Format Rupiah: 1500000 → "1.500.000" */
 function fmtRp(n) {
@@ -3841,8 +3854,7 @@ function fmtRp(n) {
 function calcRevenue(keys) {
   return keys.reduce(function(sum, k) {
     if (!k.used) return sum;
-    var proj = (k.project || '').toUpperCase().trim();
-    return sum + (PRODUCT_PRICES[proj] || 0);
+    return sum + getProductPrice(k);
   }, 0);
 }
 
@@ -3947,7 +3959,8 @@ function renderRevenue() {
     var price    = PRODUCT_PRICES[p];
     var projKeys = allKeys.filter(function(k){ return (k.project||'').toUpperCase().trim() === p; });
     var soldKeys = projKeys.filter(function(k){ return k.used; });
-    var revenue  = soldKeys.length * price;
+    var revenue  = soldKeys.reduce(function(sum, k){ return sum + getProductPrice(k); }, 0);
+    if (p === 'NEXUS') price = '25.000 / 40.000 / 120.000';
     if (revenue > maxRev) maxRev = revenue;
     return { proj: p, price: price, sold: soldKeys.length, total: projKeys.length, revenue: revenue };
   }).filter(function(r){ return r.total > 0; })
@@ -3959,7 +3972,7 @@ function renderRevenue() {
     html += '<tr>';
     html += '<td><div>' + r.proj + '</div>' +
             '<div class="prod-bar"><div class="prod-bar-fill" style="width:' + barPct + '%;"></div></div></td>';
-    html += '<td style="color:var(--t3);">Rp ' + fmtRp(r.price) + '</td>';
+    html += '<td style="color:var(--t3);">' + (typeof r.price === 'number' ? 'Rp ' + fmtRp(r.price) : 'Rp ' + r.price) + '</td>';
     html += '<td class="cnt">' + r.sold + ' <span style="color:var(--t3);font-size:8px;">/ ' + r.total + '</span></td>';
     html += '<td class="amt">Rp ' + fmtRp(r.revenue) + '</td>';
     html += '</tr>';
